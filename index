@@ -1,0 +1,1642 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>스피드 스택스(Speed Stacks) 6팀 편성 추첨기</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Jua (귀엽고 굵은 제목용), Pretendard / Noto Sans KR, Orbitron (타이머 숫자용) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;600;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --font-display: 'Jua', sans-serif;
+            --font-sans: 'Noto Sans KR', sans-serif;
+            --font-timer: 'Orbitron', monospace;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: #0f172a;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(56, 189, 248, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(244, 63, 94, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(168, 85, 247, 0.15) 0px, transparent 50%),
+                radial-gradient(at 0% 100%, rgba(34, 197, 94, 0.15) 0px, transparent 50%);
+            color: #f8fafc;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        .font-jua {
+            font-family: var(--font-display);
+        }
+
+        .font-timer {
+            font-family: var(--font-timer);
+        }
+
+        /* StackMat 스타일 메탈릭/매트 질감 */
+        .stackmat-panel {
+            background: linear-gradient(145deg, #1e293b, #0f172a);
+            border: 3px solid #334155;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        }
+
+        .lcd-screen {
+            background-color: #9ea792;
+            color: #111827;
+            box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.15);
+            text-shadow: 1px 1px 0px rgba(255, 255, 255, 0.25);
+        }
+
+        /* LED 인디케이터 */
+        .led-off {
+            background-color: #334155;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.6);
+        }
+        .led-red {
+            background-color: #ef4444;
+            box-shadow: 0 0 15px #ef4444, inset 0 1px 2px #fca5a5;
+        }
+        .led-green {
+            background-color: #22c55e;
+            box-shadow: 0 0 20px #22c55e, inset 0 1px 2px #86efac;
+        }
+
+        /* 손바닥 터치 패드 */
+        .hand-pad {
+            background: radial-gradient(circle at 30% 30%, #334155, #1e293b);
+            border: 3px solid #475569;
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .hand-pad.active {
+            background: radial-gradient(circle at 30% 30%, #22c55e, #15803d);
+            border-color: #86efac;
+            transform: scale(0.95);
+            box-shadow: 0 0 25px rgba(34, 197, 94, 0.5);
+        }
+
+        /* 3D 컵 애니메이션 & 리프트 효과 */
+        .cup-stage {
+            perspective: 1000px;
+        }
+
+        .hero-cup-wrapper {
+            transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform-origin: bottom center;
+            z-index: 20;
+        }
+
+        /* 컵이 위로 들리며 회전하는 드라마틱 효과 */
+        .hero-cup-wrapper.lifted {
+            transform: translateY(-135px) rotate(-12deg) scale(0.92);
+        }
+
+        /* 컵 셔플 흔들림 애니메이션 */
+        @keyframes cupShake {
+            0%, 100% { transform: translateX(0) rotate(0deg); }
+            20% { transform: translateX(-14px) rotate(-8deg); }
+            40% { transform: translateX(14px) rotate(8deg); }
+            60% { transform: translateX(-10px) rotate(-5deg); }
+            80% { transform: translateX(10px) rotate(5deg); }
+        }
+        .animate-cup-shake {
+            animation: cupShake 0.4s ease-in-out infinite;
+        }
+
+        /* 3-6-3 미니 컵 쌓기 바운스 */
+        @keyframes stackPop {
+            0% { transform: translateY(-40px) scale(0.8); opacity: 0; }
+            70% { transform: translateY(4px) scale(1.05); opacity: 1; }
+            100% { transform: translateY(0) scale(1); opacity: 1; }
+        }
+        .stack-cup-anim {
+            animation: stackPop 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* 이름 등장 팝업 */
+        @keyframes revealPop {
+            0% { transform: scale(0.3) translateY(20px); opacity: 0; }
+            70% { transform: scale(1.1) translateY(-4px); opacity: 1; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .animate-reveal-pop {
+            animation: revealPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* 팀 카드 멤버 배지 등장 */
+        @keyframes memberJoin {
+            0% { transform: scale(0.5); opacity: 0; }
+            80% { transform: scale(1.08); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .member-badge {
+            animation: memberJoin 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* 3D 아케이드 버튼 스타일 */
+        .btn-arcade {
+            transition: all 0.12s ease;
+            box-shadow: 0 6px 0 var(--btn-shadow, #1e293b), 0 10px 20px rgba(0,0,0,0.4);
+        }
+        .btn-arcade:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 var(--btn-shadow, #1e293b), 0 14px 24px rgba(0,0,0,0.45);
+        }
+        .btn-arcade:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 var(--btn-shadow, #1e293b), 0 4px 8px rgba(0,0,0,0.3);
+        }
+        .btn-arcade:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* 스크롤바 커스텀 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+
+        /* 컨페티 캔버스 */
+        #confettiCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 9999;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+    <!-- 축하 꽃가루 캔버스 -->
+    <canvas id="confettiCanvas"></canvas>
+
+    <!-- 상단 헤더 & StackMat 공식 타이머 바 -->
+    <header class="w-full max-w-7xl mx-auto px-3 sm:px-6 pt-3 sm:pt-4 pb-2">
+        <div class="stackmat-panel rounded-2xl p-3 sm:p-4 flex flex-col lg:flex-row items-center justify-between gap-3 sm:gap-4">
+            
+            <!-- 좌측: 타이틀 & 로고 컵 -->
+            <div class="flex items-center gap-3 w-full lg:w-auto justify-between lg:justify-start">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-rose-500 via-amber-400 to-sky-500 p-0.5 shadow-lg flex-shrink-0">
+                        <div class="w-full h-full bg-slate-900 rounded-[10px] flex items-center justify-center">
+                            <!-- 미니 3-스택 아이콘 -->
+                            <svg class="w-8 h-8" viewBox="0 0 64 64" fill="none">
+                                <path d="M12 52L16 32H28L32 52H12Z" fill="#EF4444" stroke="#FCA5A5" stroke-width="2"/>
+                                <path d="M32 52L36 32H48L52 52H32Z" fill="#3B82F6" stroke="#93C5FD" stroke-width="2"/>
+                                <path d="M22 32L26 12H38L42 32H22Z" fill="#FACC15" stroke="#FEF08A" stroke-width="2"/>
+                            </svg>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 text-[10px] sm:text-xs font-bold tracking-wider uppercase bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-full">WSSA STYLE</span>
+                            <span class="text-xs text-slate-400 hidden sm:inline">스포츠 스태킹 팀 빌더</span>
+                        </div>
+                        <h1 class="font-jua text-2xl sm:text-3xl tracking-wide text-white drop-shadow">
+                            스피드 스택스 <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-rose-400 to-sky-400">6팀 편성 추첨기</span>
+                        </h1>
+                    </div>
+                </div>
+
+                <!-- 모바일용 사운드/명단 버튼 -->
+                <div class="flex lg:hidden items-center gap-2">
+                    <button id="soundToggleMobile" onclick="toggleSound()" class="p-2.5 rounded-xl bg-slate-800 border border-slate-600 text-amber-300 hover:bg-slate-700" title="효과음 켜기/끄기">
+                        <span class="sound-icon text-lg">🔊</span>
+                    </button>
+                    <button onclick="openRosterModal()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow">
+                        📋 명단 (<span class="student-count-badge">24</span>)
+                    </button>
+                </div>
+            </div>
+
+            <!-- 중앙: 리얼 StackMat 타이머 디스플레이 -->
+            <div class="flex items-center justify-center gap-2 sm:gap-4 bg-slate-950/90 px-3 sm:px-5 py-2 rounded-2xl border-2 border-slate-700 shadow-inner w-full lg:w-auto">
+                <!-- 왼쪽 손 패드 -->
+                <div id="leftHandPad" class="hand-pad w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center text-lg sm:text-xl select-none" title="왼손 준비 패드">
+                    ✋
+                </div>
+
+                <!-- LED + LCD 타이머 -->
+                <div class="flex flex-col items-center">
+                    <div class="flex items-center gap-3 mb-1">
+                        <span id="ledRed" class="w-3 h-3 rounded-full led-off transition-all"></span>
+                        <span id="timerStatusText" class="text-[11px] font-bold tracking-widest text-slate-400 uppercase">READY TO STACK</span>
+                        <span id="ledGreen" class="w-3 h-3 rounded-full led-off transition-all"></span>
+                    </div>
+                    <div class="lcd-screen px-4 sm:px-6 py-1 rounded-lg border-2 border-slate-600 min-w-[165px] sm:min-w-[210px] text-center">
+                        <span id="stackmatTimer" class="font-timer text-2xl sm:text-4xl font-black tracking-wider">0.000</span>
+                    </div>
+                </div>
+
+                <!-- 오른쪽 손 패드 -->
+                <div id="rightHandPad" class="hand-pad w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center text-lg sm:text-xl select-none" title="오른손 준비 패드">
+                    🤚
+                </div>
+            </div>
+
+            <!-- 우측: 데스크톱 컨트롤 (명단 관리 & 소리 토글) -->
+            <div class="hidden lg:flex items-center gap-3">
+                <button onclick="openRosterModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold text-sm flex items-center gap-2 transition shadow">
+                    <span>📋 학생 명단 관리</span>
+                    <span class="px-2 py-0.5 rounded-full bg-indigo-500 text-white text-xs font-extrabold student-count-badge">24명</span>
+                </button>
+                <button id="soundToggleDesktop" onclick="toggleSound()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300 font-bold text-sm flex items-center gap-1.5 transition shadow" title="효과음 켜기/끄기">
+                    <span class="sound-icon text-base">🔊</span>
+                    <span class="sound-label">소리 ON</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 콘텐츠 영역 -->
+    <main class="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-2 flex flex-col gap-4">
+
+        <!-- 상단 중앙 무대: 스태킹 아레나 (기대감 연출 & 발표 무대) -->
+        <section id="arenaSection" class="stackmat-panel rounded-3xl p-4 sm:p-6 relative overflow-hidden">
+            <!-- 배경 장식용 트랙 라인 -->
+            <div class="absolute inset-0 opacity-10 pointer-events-none flex items-center justify-center">
+                <div class="w-[600px] h-[600px] rounded-full border-[20px] border-dashed border-white"></div>
+            </div>
+
+            <div class="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-6">
+                
+                <!-- 좌측: 진행 모드 선택 & 컨트롤 패널 -->
+                <div class="w-full lg:w-1/3 flex flex-col gap-3 bg-slate-900/80 p-4 rounded-2xl border border-slate-700/80">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-sky-400">🎯 추첨 진행 방식</span>
+                        <span id="progressBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-600">
+                            대기 중 (0 / 24명)
+                        </span>
+                    </div>
+
+                    <!-- 발표 모드 라디오 버튼 카드 -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="drawMode" value="oneByOne" class="peer sr-only" checked>
+                            <div class="p-2.5 rounded-xl border-2 border-slate-700 bg-slate-800/60 peer-checked:border-amber-400 peer-checked:bg-amber-500/15 transition flex items-center justify-between">
+                                <div>
+                                    <div class="font-bold text-sm text-white flex items-center gap-1.5">
+                                        <span>🏆 한 명씩 발표</span>
+                                        <span class="text-[10px] px-1.5 py-0.2 bg-rose-500 text-white rounded font-bold">강추!</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-400">컵이 들리며 1명씩 두근두근 공개</p>
+                                </div>
+                                <span class="text-lg">✨</span>
+                            </div>
+                        </label>
+
+                        <label class="cursor-pointer">
+                            <input type="radio" name="drawMode" value="byTeam" class="peer sr-only">
+                            <div class="p-2.5 rounded-xl border-2 border-slate-700 bg-slate-800/60 peer-checked:border-sky-400 peer-checked:bg-sky-500/15 transition flex items-center justify-between">
+                                <div>
+                                    <div class="font-bold text-sm text-white">⚡ 팀별 순차 공개</div>
+                                    <p class="text-[11px] text-slate-400">1팀부터 6팀까지 한 팀씩 차례로 발표</p>
+                                </div>
+                                <span class="text-lg">🚀</span>
+                            </div>
+                        </label>
+
+                        <label class="cursor-pointer">
+                            <input type="radio" name="drawMode" value="allAtOnce" class="peer sr-only">
+                            <div class="p-2.5 rounded-xl border-2 border-slate-700 bg-slate-800/60 peer-checked:border-emerald-400 peer-checked:bg-emerald-500/15 transition flex items-center justify-between">
+                                <div>
+                                    <div class="font-bold text-sm text-white">🎆 전체 한 번에 공개</div>
+                                    <p class="text-[11px] text-slate-400">3-6-3 스태킹 후 6팀 전원 동시 공개</p>
+                                </div>
+                                <span class="text-lg">🎉</span>
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- 속도 조절 옵션 (한 명씩 발표 / 팀별 공개 시 자동 진행 여부) -->
+                    <div class="flex items-center justify-between pt-1 border-t border-slate-700/80 text-xs">
+                        <label class="flex items-center gap-2 cursor-pointer text-slate-300">
+                            <input type="checkbox" id="autoAdvanceToggle" class="w-4 h-4 rounded accent-amber-400" checked>
+                            <span>자동 연속 발표 (간격: <span id="speedLabel">2.2초</span>)</span>
+                        </label>
+                        <input type="range" id="speedSlider" min="1.0" max="4.0" step="0.2" value="2.2" class="w-20 accent-amber-400 cursor-pointer">
+                    </div>
+                </div>
+
+                <!-- 중앙: 대형 스피드 스택스 컵 리프트 & 롤링 스테이지 -->
+                <div class="w-full lg:w-5/12 flex flex-col items-center justify-center min-h-[250px] sm:min-h-[270px] bg-slate-950/60 rounded-3xl border-2 border-slate-700/80 p-4 relative cup-stage">
+                    
+                    <!-- 상단 안내 배너 -->
+                    <div id="stageBanner" class="mb-2 px-4 py-1 rounded-full bg-slate-800/90 border border-slate-600 text-xs sm:text-sm font-bold text-amber-300 tracking-wide">
+                        준비 완료! 아래 [추첨 시작] 버튼을 눌러주세요!
+                    </div>
+
+                    <!-- 컵 리프트 메인 연출 영역 -->
+                    <div class="relative w-full h-44 flex items-center justify-center my-1">
+                        
+                        <!-- 컵 아래에 숨겨져 있다가 드러나는 학생 이름 & 배정 팀 카드 -->
+                        <div id="revealedCard" class="absolute inset-0 flex flex-col items-center justify-center z-10 pointer-events-none">
+                            <div id="rollingNameDisplay" class="font-jua text-4xl sm:text-5xl text-slate-500 tracking-wider transition-all">
+                                ? ? ?
+                            </div>
+                            <div id="revealedTeamBadge" class="mt-2 px-5 py-1.5 rounded-full font-jua text-lg sm:text-xl text-white shadow-lg opacity-0 transform scale-75 transition-all">
+                                1팀 배정!
+                            </div>
+                        </div>
+
+                        <!-- 덮고 있는 대형 스피드 스택스 컵 (SVG) -->
+                        <div id="heroCupWrapper" class="hero-cup-wrapper relative flex flex-col items-center justify-center cursor-pointer" onclick="handleStageClick()">
+                            <svg id="heroCupSvg" class="w-40 h-40 sm:w-44 sm:h-44 drop-shadow-[0_18px_18px_rgba(0,0,0,0.75)]" viewBox="0 0 200 200" fill="none">
+                                <defs>
+                                    <linearGradient id="cupBodyGrad" x1="20" y1="20" x2="180" y2="180" gradientUnits="userSpaceOnUse">
+                                        <stop id="cupGradStart" offset="0%" stop-color="#F43F5E"/>
+                                        <stop id="cupGradMid" offset="50%" stop-color="#E11D48"/>
+                                        <stop id="cupGradEnd" offset="100%" stop-color="#9F1239"/>
+                                    </linearGradient>
+                                    <linearGradient id="cupHighlight" x1="55" y1="30" x2="85" y2="170" gradientUnits="userSpaceOnUse">
+                                        <stop offset="0%" stop-color="white" stop-opacity="0.45"/>
+                                        <stop offset="100%" stop-color="white" stop-opacity="0.0"/>
+                                    </linearGradient>
+                                </defs>
+                                <!-- 컵 상단 림 -->
+                                <ellipse cx="100" cy="30" rx="52" ry="10" fill="#1E293B" stroke="rgba(255,255,255,0.4)" stroke-width="2"/>
+                                <!-- 컵 몸통 (사다리꼴 입체) -->
+                                <path d="M48 30 L30 168 C30 176 61 182 100 182 C139 182 170 176 170 168 L152 30 Z" fill="url(#cupBodyGrad)"/>
+                                <!-- 빛 반사 하이라이트 -->
+                                <path d="M58 34 L44 166 L68 168 L76 34 Z" fill="url(#cupHighlight)"/>
+                                <!-- 스피드 스택스 특유의 상단 공기 구멍(Vents) 3개 -->
+                                <circle cx="82" cy="48" r="5" fill="#0F172A" opacity="0.75"/>
+                                <circle cx="100" cy="48" r="5" fill="#0F172A" opacity="0.75"/>
+                                <circle cx="118" cy="48" r="5" fill="#0F172A" opacity="0.75"/>
+                                <!-- 중앙 스태킹 엠블럼 리브(Ribs) -->
+                                <path d="M42 85 Q100 94 158 85" stroke="rgba(255,255,255,0.35)" stroke-width="3" fill="none"/>
+                                <path d="M36 132 Q100 142 164 132" stroke="rgba(255,255,255,0.35)" stroke-width="3" fill="none"/>
+                                <!-- 컵 하단 테두리 림 -->
+                                <path d="M30 168 C30 176 61 182 100 182 C139 182 170 176 170 168" stroke="rgba(255,255,255,0.65)" stroke-width="4" fill="none"/>
+                                <!-- 중앙 텍스트 로고 -->
+                                <text x="100" y="114" text-anchor="middle" fill="white" font-family="Orbitron, sans-serif" font-weight="900" font-size="14" letter-spacing="1" opacity="0.9">SPEED STACKS</text>
+                            </svg>
+                            <span id="cupHintText" class="text-[11px] font-bold text-slate-400 -mt-1">CUP READY</span>
+                        </div>
+                    </div>
+
+                    <!-- 하단 미니 3-6-3 스태킹 진행 시각화 바 -->
+                    <div id="miniStackBar" class="flex items-end justify-center gap-3 h-8 mt-1">
+                        <!-- JS로 6개 컬러 컵 인디케이터 생성 -->
+                    </div>
+                </div>
+
+                <!-- 우측: 대형 액션 버튼 컨트롤러 -->
+                <div class="w-full lg:w-1/4 flex flex-col gap-3">
+                    <!-- 메인 시작 / 다음 발표 버튼 -->
+                    <button id="mainActionBtn" onclick="handleMainAction()" class="btn-arcade w-full py-4 px-5 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 font-jua text-2xl sm:text-3xl tracking-wide flex items-center justify-center gap-2 cursor-pointer" style="--btn-shadow: #065f46;">
+                        <span id="mainBtnIcon">🔥</span>
+                        <span id="mainBtnText">추첨 시작!</span>
+                    </button>
+
+                    <!-- 즉시 전체 공개 스킵 버튼 (진행 중일 때 활성화) -->
+                    <button id="skipAllBtn" onclick="revealAllRemaining()" disabled class="btn-arcade w-full py-2.5 px-4 rounded-xl bg-gradient-to-b from-amber-400 to-amber-500 text-slate-950 font-bold text-sm flex items-center justify-center gap-1.5" style="--btn-shadow: #92400e;">
+                        <span>⏩ 남은 인원 한 번에 공개</span>
+                    </button>
+
+                    <!-- 결과 복사 & 초기화 버튼 그룹 -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="copyResultBtn" onclick="copyResultsToClipboard()" class="btn-arcade py-2.5 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1" style="--btn-shadow: #1e293b;">
+                            <span>📋 결과 복사</span>
+                        </button>
+                        <button id="resetDrawBtn" onclick="resetBoard()" class="btn-arcade py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1" style="--btn-shadow: #881337;">
+                            <span>🔄 다시 추첨</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- 하단 6개 팀 결과 보드 (반응형 그리드: 모바일 1열, 태블릿 2열, 데스크톱/TV 3열) -->
+        <section aria-label="6개 팀 편성 현황">
+            <div class="flex items-center justify-between mb-2.5 px-1">
+                <h2 class="font-jua text-xl sm:text-2xl text-white flex items-center gap-2">
+                    <span>🏆 6개 팀 편성 보드</span>
+                    <span class="text-xs font-sans font-normal text-slate-400">(팀 이름을 클릭하면 수정할 수 있어요)</span>
+                </h2>
+                <div id="evenDistributionInfo" class="text-xs sm:text-sm font-bold text-emerald-300 bg-emerald-950/80 border border-emerald-700/60 px-3 py-1 rounded-full">
+                    총 24명 → 팀당 4명 균등 배정
+                </div>
+            </div>
+
+            <div id="teamsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+                <!-- JS로 6개의 팀 카드 동적 렌더링 -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 토스트 메시지 알림 (alert 대체) -->
+    <div id="toastBox" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 translate-y-4">
+        <div class="bg-slate-900/95 border-2 border-amber-400 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 font-bold text-sm sm:text-base">
+            <span id="toastIcon">✅</span>
+            <span id="toastMessage">메시지가 여기에 표시됩니다.</span>
+        </div>
+    </div>
+
+    <!-- 학생 명단 등록/편집 모달 -->
+    <div id="rosterModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-slate-700 rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <!-- 모달 헤더 -->
+            <div class="px-6 py-4 bg-slate-800 border-b border-slate-700 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">📋</span>
+                    <h3 class="font-jua text-2xl text-white">학생 명단 등록 및 관리</h3>
+                </div>
+                <button onclick="closeRosterModal()" class="w-9 h-9 rounded-full bg-slate-700 hover:bg-slate-600 text-slate-300 font-bold flex items-center justify-center">
+                    ✕
+                </button>
+            </div>
+
+            <!-- 모달 본문 -->
+            <div class="p-6 overflow-y-auto flex flex-col gap-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-800/70 p-3 rounded-2xl border border-slate-700">
+                    <div class="text-sm text-slate-300">
+                        총 인원: <strong id="modalStudentCount" class="text-amber-400 text-lg">24</strong>명 
+                        <span class="mx-1 text-slate-500">|</span>
+                        예상 배정: <strong id="modalTeamCalc" class="text-emerald-400">팀당 4명</strong>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="loadSampleStudents()" class="px-3 py-1.5 rounded-xl bg-sky-600/30 hover:bg-sky-600/50 border border-sky-500/50 text-sky-300 text-xs font-bold transition">
+                            ✨ 예시 24명 불러오기
+                        </button>
+                        <button onclick="clearStudentTextarea()" class="px-3 py-1.5 rounded-xl bg-rose-600/30 hover:bg-rose-600/50 border border-rose-500/50 text-rose-300 text-xs font-bold transition">
+                            🗑️ 전체 지우기
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="studentTextarea" class="block text-xs font-bold text-slate-400 mb-1.5">
+                        학생 이름을 <span class="text-amber-300">줄바꿈(엔터)</span> 또는 <span class="text-amber-300">쉼표(,)</span>로 구분하여 입력하세요. (엑셀에서 복사해 붙여넣기도 가능합니다!)
+                    </label>
+                    <textarea id="studentTextarea" rows="8" oninput="updateModalPreview()" placeholder="예:&#10;김민준&#10;이서연&#10;박도윤&#10;최지우..." class="w-full p-4 rounded-2xl bg-slate-950 border-2 border-slate-700 focus:border-amber-400 focus:outline-none text-white text-base leading-relaxed resize-none"></textarea>
+                </div>
+
+                <!-- 중복 이름 경고 안내 -->
+                <div id="duplicateWarning" class="hidden text-xs text-amber-300 bg-amber-950/60 border border-amber-700/60 px-3 py-2 rounded-xl">
+                    ⚠️ 동명이인이 포함되어 있습니다. 구분이 필요하면 이름 뒤에 번호나 성별을 붙여주세요 (예: 김민준A, 김민준B).
+                </div>
+            </div>
+
+            <!-- 모달 푸터 -->
+            <div class="px-6 py-4 bg-slate-800 border-t border-slate-700 flex items-center justify-end gap-3">
+                <button onclick="closeRosterModal()" class="px-5 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold text-sm">
+                    취소
+                </button>
+                <button onclick="saveRoster()" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-sm shadow-lg">
+                    💾 명단 저장 및 적용하기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. Web Audio API 기반 사운드 신디사이저 (외부 파일 없이 실시간 효과음 생성)
+         * ============================================================================
+         */
+        class SpeedStacksAudio {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            // StackMat 양손 터치 준비 완료 비프음
+            playReadyBeep() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, now);
+                osc.frequency.setValueAtTime(1174.66, now + 0.08); // D6
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            }
+
+            // 카운트다운 비프 (3, 2, 1)
+            playCountdown(isGo = false) {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = isGo ? 'triangle' : 'sine';
+                osc.frequency.setValueAtTime(isGo ? 1046.5 : 523.25, now); // C6 or C5
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + (isGo ? 0.45 : 0.2));
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + (isGo ? 0.45 : 0.2));
+            }
+
+            // 플라스틱 컵이 탁! 하고 부딪히며 쌓이는 경쾌한 타격음
+            playCupClack(pitchMultiplier = 1.0) {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+
+                // 짧은 노이즈 버스트 + 공명 필터로 플라스틱 컵 질감 재현
+                const bufferSize = this.ctx.sampleRate * 0.06;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
+                }
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(1400 * pitchMultiplier, now);
+                filter.Q.setValueAtTime(4.5, now);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.45, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+            }
+
+            // 이름 슬롯 롤링 틱톡음
+            playTick(step = 0) {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                const freq = 420 + (step % 6) * 45;
+                osc.frequency.setValueAtTime(freq, now);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.045);
+            }
+
+            // 컵 리프트 후 팀 확정 시 짜잔! 하는 밝은 화음 팡파르
+            playRevealFanfare(teamIndex = 0) {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                // 팀마다 살짝 다른 밝은 메이저 아르페지오
+                const baseNotes = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0];
+                const root = baseNotes[teamIndex % baseNotes.length];
+                const ratios = [1, 1.25, 1.5, 2]; // 도-미-솔-높은도
+
+                ratios.forEach((ratio, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    const startTime = now + idx * 0.055;
+                    osc.frequency.setValueAtTime(root * ratio, startTime);
+
+                    gain.gain.setValueAtTime(0.2, startTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.45);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(startTime);
+                    osc.stop(startTime + 0.45);
+                });
+            }
+
+            // 모든 팀 편성 완료 시 승리 멜로디!
+            playVictoryMelody() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const notes = [
+                    { f: 523.25, t: 0.0, d: 0.14 },  // C5
+                    { f: 659.25, t: 0.14, d: 0.14 }, // E5
+                    { f: 783.99, t: 0.28, d: 0.14 }, // G5
+                    { f: 1046.5, t: 0.44, d: 0.35 }, // C6
+                    { f: 783.99, t: 0.82, d: 0.16 }, // G5
+                    { f: 1046.5, t: 1.02, d: 0.65 }  // C6
+                ];
+
+                notes.forEach(n => {
+                    const osc = this.ctx.createOscillator();
+                    const osc2 = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = 'triangle';
+                    osc2.type = 'sine';
+                    osc.frequency.setValueAtTime(n.f, now + n.t);
+                    osc2.frequency.setValueAtTime(n.f * 0.5, now + n.t);
+
+                    gain.gain.setValueAtTime(0.22, now + n.t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+
+                    osc.connect(gain);
+                    osc2.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now + n.t);
+                    osc2.start(now + n.t);
+                    osc.stop(now + n.t + n.d);
+                    osc2.stop(now + n.t + n.d);
+                });
+            }
+        }
+
+        const audio = new SpeedStacksAudio();
+
+        /**
+         * ============================================================================
+         * 2. 상수 & 상태 데이터 정의 (6개 공식 스피드 스택스 컵 컬러 테마)
+         * ============================================================================
+         */
+        const TEAM_THEMES = [
+            {
+                id: 0,
+                defaultName: '1팀 (레드 스택스)',
+                colorName: '레드',
+                hex: '#EF4444',
+                gradStart: '#F87171',
+                gradMid: '#EF4444',
+                gradEnd: '#B91C1C',
+                borderClass: 'border-red-500/70',
+                headerBg: 'from-red-600 to-rose-700',
+                badgeBg: 'bg-red-500/20 text-red-200 border-red-400/40',
+                glowShadow: 'shadow-[0_0_25px_rgba(239,68,68,0.3)]'
+            },
+            {
+                id: 1,
+                defaultName: '2팀 (오렌지 스택스)',
+                colorName: '오렌지',
+                hex: '#F97316',
+                gradStart: '#FB923C',
+                gradMid: '#F97316',
+                gradEnd: '#C2410C',
+                borderClass: 'border-orange-500/70',
+                headerBg: 'from-orange-500 to-amber-600',
+                badgeBg: 'bg-orange-500/20 text-orange-200 border-orange-400/40',
+                glowShadow: 'shadow-[0_0_25px_rgba(249,115,22,0.3)]'
+            },
+            {
+                id: 2,
+                defaultName: '3팀 (옐로우 스택스)',
+                colorName: '옐로우',
+                hex: '#EAB308',
+                gradStart: '#FACC15',
+                gradMid: '#EAB308',
+                gradEnd: '#A16207',
+                borderClass: 'border-yellow-400/70',
+                headerBg: 'from-yellow-500 to-amber-500',
+                badgeBg: 'bg-yellow-500/20 text-yellow-200 border-yellow-400/40',
+                glowShadow: 'shadow-[0_0_25px_rgba(234,179,8,0.3)]'
+            },
+            {
+                id: 3,
+                defaultName: '4팀 (그린 스택스)',
+                colorName: '그린',
+                hex: '#22C55E',
+                gradStart: '#4ADE80',
+                gradMid: '#22C55E',
+                gradEnd: '#15803D',
+                borderClass: 'border-emerald-500/70',
+                headerBg: 'from-emerald-500 to-green-600',
+                badgeBg: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40',
+                glowShadow: 'shadow-[0_0_25px_rgba(34,197,94,0.3)]'
+            },
+            {
+                id: 4,
+                defaultName: '5팀 (블루 스택스)',
+                colorName: '블루',
+                hex: '#3B82F6',
+                gradStart: '#60A5FA',
+                gradMid: '#3B82F6',
+                gradEnd: '#1D4ED8',
+                borderClass: 'border-blue-500/70',
+                headerBg: 'from-blue-500 to-indigo-600',
+                badgeBg: 'bg-blue-500/20 text-blue-200 border-blue-400/40',
+                glowShadow: 'shadow-[0_0_25px_rgba(59,130,246,0.3)]'
+            },
+            {
+                id: 5,
+                defaultName: '6팀 (퍼플 스택스)',
+                colorName: '퍼플',
+                hex: '#A855F7',
+                gradStart: '#C084FC',
+                gradMid: '#A855F7',
+                gradEnd: '#7E22CE',
+                borderClass: 'border-purple-500/70',
+                headerBg: 'from-purple-500 to-violet-700',
+                badgeBg: 'bg-purple-500/20 text-purple-200 border-purple-400/40',
+                glowShadow: 'shadow-[0_0_25px_rgba(168,85,247,0.3)]'
+            }
+        ];
+
+        const DEFAULT_SAMPLE_STUDENTS = [
+            '김민준', '이서연', '박도윤', '최지우', '정하준', '강서윤',
+            '조은우', '윤하은', '장시우', '임지민', '한유준', '오채원',
+            '서주원', '신수빈', '권예준', '황지아', '안지호', '송다은',
+            '전현우', '홍소율', '유건우', '고아린', '문우진', '양나은'
+        ];
+
+        const STORAGE_KEY_STUDENTS = 'speedstacks_roster_v1';
+        const STORAGE_KEY_TEAM_NAMES = 'speedstacks_team_names_v1';
+
+        // 앱 전역 상태
+        let students = [];
+        let teamNames = TEAM_THEMES.map(t => t.defaultName);
+        let assignedTeams = [[], [], [], [], [], []]; // 현재 화면에 공개된 6개 팀 멤버
+        let revealQueue = []; // { name, teamIndex } 형태의 발표 대기열
+        let drawState = 'IDLE'; // 'IDLE' | 'COUNTDOWN' | 'REVEALING' | 'PAUSED_STEP' | 'COMPLETED'
+        
+        // 타이머 및 애니메이션 인터벌 핸들러
+        let stopwatchInterval = null;
+        let stopwatchStartTime = 0;
+        let autoStepTimeout = null;
+        let rollingInterval = null;
+
+        /**
+         * ============================================================================
+         * 3. 초기화 및 로컬 스토리지 관리
+         * ============================================================================
+         */
+        window.onload = function() {
+            loadFromStorage();
+            renderMiniStackBar();
+            renderTeamsGrid();
+            updateCountsUI();
+            initConfettiCanvas();
+
+            // 속도 슬라이더 이벤트 연결
+            const speedSlider = document.getElementById('speedSlider');
+            const speedLabel = document.getElementById('speedLabel');
+            speedSlider.addEventListener('input', (e) => {
+                speedLabel.textContent = `${parseFloat(e.target.value).toFixed(1)}초`;
+            });
+        };
+
+        function loadFromStorage() {
+            try {
+                const savedStudents = localStorage.getItem(STORAGE_KEY_STUDENTS);
+                if (savedStudents) {
+                    const parsed = JSON.parse(savedStudents);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        students = parsed;
+                    } else {
+                        students = [...DEFAULT_SAMPLE_STUDENTS];
+                    }
+                } else {
+                    students = [...DEFAULT_SAMPLE_STUDENTS];
+                }
+
+                const savedNames = localStorage.getItem(STORAGE_KEY_TEAM_NAMES);
+                if (savedNames) {
+                    const parsedNames = JSON.parse(savedNames);
+                    if (Array.isArray(parsedNames) && parsedNames.length === 6) {
+                        teamNames = parsedNames;
+                    }
+                }
+            } catch (e) {
+                console.error('로컬 스토리지 로드 오류:', e);
+                students = [...DEFAULT_SAMPLE_STUDENTS];
+            }
+        }
+
+        function saveToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY_STUDENTS, JSON.stringify(students));
+                localStorage.setItem(STORAGE_KEY_TEAM_NAMES, JSON.stringify(teamNames));
+            } catch (e) {
+                console.error('로컬 스토리지 저장 오류:', e);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 4. UI 렌더링 (팀 카드, 미니 스택 바, 인원수 표시)
+         * ============================================================================
+         */
+        function updateCountsUI() {
+            const total = students.length;
+            const basePerTeam = Math.floor(total / 6);
+            const remainder = total % 6;
+
+            document.querySelectorAll('.student-count-badge').forEach(el => {
+                el.textContent = `${total}명`;
+            });
+
+            const distText = remainder === 0
+                ? `총 ${total}명 → 팀당 ${basePerTeam}명 균등 배정`
+                : `총 ${total}명 → 팀당 ${basePerTeam}~${basePerTeam + 1}명 균등 배정`;
+            document.getElementById('evenDistributionInfo').textContent = distText;
+
+            const revealedCount = assignedTeams.reduce((acc, team) => acc + team.length, 0);
+            document.getElementById('progressBadge').textContent = 
+                drawState === 'IDLE' 
+                    ? `대기 중 (0 / ${total}명)` 
+                    : `배정 현황 (${revealedCount} / ${total}명)`;
+        }
+
+        function renderMiniStackBar() {
+            const bar = document.getElementById('miniStackBar');
+            bar.innerHTML = '';
+            TEAM_THEMES.forEach((theme, idx) => {
+                const cupEl = document.createElement('div');
+                cupEl.id = `mini-cup-${idx}`;
+                cupEl.className = 'transition-all duration-300 opacity-30 transform scale-90';
+                cupEl.innerHTML = `
+                    <svg class="w-6 h-6" viewBox="0 0 40 40" fill="none">
+                        <path d="M9 6L5 34H35L31 6H9Z" fill="${theme.hex}" stroke="white" stroke-width="2"/>
+                    </svg>
+                `;
+                bar.appendChild(cupEl);
+            });
+        }
+
+        function highlightMiniCup(teamIndex) {
+            TEAM_THEMES.forEach((_, idx) => {
+                const el = document.getElementById(`mini-cup-${idx}`);
+                if (!el) return;
+                if (idx === teamIndex) {
+                    el.className = 'transition-all duration-300 opacity-100 transform scale-125 -translate-y-1';
+                } else {
+                    el.className = 'transition-all duration-300 opacity-60 transform scale-95';
+                }
+            });
+        }
+
+        function renderTeamsGrid(latestMemberInfo = null) {
+            const grid = document.getElementById('teamsGrid');
+            grid.innerHTML = '';
+
+            TEAM_THEMES.forEach((theme, idx) => {
+                const members = assignedTeams[idx];
+                const isHighlighted = latestMemberInfo && latestMemberInfo.teamIndex === idx;
+
+                const card = document.createElement('div');
+                card.className = `stackmat-panel rounded-2xl overflow-hidden border-2 ${theme.borderClass} flex flex-col transition-all duration-300 ${isHighlighted ? theme.glowShadow + ' scale-[1.02]' : ''}`;
+
+                // 팀 카드 상단 헤더
+                const headerHtml = `
+                    <div class="bg-gradient-to-r ${theme.headerBg} px-4 py-2.5 flex items-center justify-between">
+                        <div class="flex items-center gap-2 flex-1 min-w-0">
+                            <!-- 미니 컵 아이콘 -->
+                            <svg class="w-6 h-6 flex-shrink-0 drop-shadow" viewBox="0 0 40 40" fill="none">
+                                <path d="M9 6L5 34H35L31 6H9Z" fill="white" fill-opacity="0.95"/>
+                                <path d="M11 16H29" stroke="${theme.hex}" stroke-width="2.5"/>
+                                <path d="M9 25H31" stroke="${theme.hex}" stroke-width="2.5"/>
+                            </svg>
+                            <input type="text" 
+                                value="${teamNames[idx]}" 
+                                onchange="updateTeamName(${idx}, this.value)"
+                                aria-label="${idx + 1}팀 이름 수정"
+                                class="font-jua text-lg sm:text-xl text-white bg-transparent border-b border-transparent hover:border-white/50 focus:border-white focus:outline-none truncate w-full drop-shadow-sm"
+                            />
+                        </div>
+                        <span class="ml-2 px-2.5 py-0.5 rounded-full bg-black/30 text-white font-extrabold text-xs sm:text-sm flex-shrink-0">
+                            ${members.length}명
+                        </span>
+                    </div>
+                `;
+
+                // 팀 멤버 목록 영역
+                let membersHtml = '';
+                if (members.length === 0) {
+                    membersHtml = `
+                        <div class="flex-1 min-h-[115px] flex flex-col items-center justify-center text-slate-500 p-4">
+                            <span class="text-xs">추첨 대기 중...</span>
+                        </div>
+                    `;
+                } else {
+                    const badges = members.map((name, mIdx) => {
+                        const isNewest = isHighlighted && mIdx === members.length - 1;
+                        return `
+                            <div class="member-badge px-3 py-2 rounded-xl border ${theme.badgeBg} font-bold text-base sm:text-lg text-center shadow-sm flex items-center justify-center gap-1.5 ${isNewest ? 'ring-2 ring-white bg-white/20 text-white' : ''}">
+                                <span class="text-xs opacity-70">${mIdx + 1}.</span>
+                                <span class="truncate">${escapeHtml(name)}</span>
+                            </div>
+                        `;
+                    }).join('');
+
+                    membersHtml = `
+                        <div class="p-3 sm:p-4 grid grid-cols-2 gap-2 flex-1 content-start min-h-[115px]">
+                            ${badges}
+                        </div>
+                    `;
+                }
+
+                card.innerHTML = headerHtml + membersHtml;
+                grid.appendChild(card);
+            });
+        }
+
+        function updateTeamName(index, newName) {
+            const trimmed = newName.trim();
+            if (trimmed) {
+                teamNames[index] = trimmed;
+                saveToStorage();
+                showToast(`팀 이름이 '${trimmed}'(으)로 변경되었습니다.`, '✏️');
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 5. 핵심 알고리즘: Fisher-Yates 셔플 & 6개 팀 균등 배정 큐 생성
+         * ============================================================================
+         */
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function prepareDrawQueue() {
+            // 1. 전체 학생 명단을 무작위로 섞음
+            const shuffledStudents = shuffleArray(students);
+            
+            // 2. 6개 팀(0~5) 순서도 무작위로 섞어서 나머지 인원이 특정 팀에만 몰리지 않게 공정 배분
+            const teamOrder = shuffleArray([0, 1, 2, 3, 4, 5]);
+            
+            // 3. 라운드 로빈 방식으로 1~6팀에 최대한 균등하게 배정
+            const tempTeams = [[], [], [], [], [], []];
+            shuffledStudents.forEach((student, idx) => {
+                const targetTeam = teamOrder[idx % 6];
+                tempTeams[targetTeam].push(student);
+            });
+
+            // 4. 선택한 발표 모드에 따라 발표 순서(revealQueue) 구성
+            const mode = document.querySelector('input[name="drawMode"]:checked').value;
+            let queue = [];
+
+            if (mode === 'byTeam') {
+                // 1팀부터 6팀까지 순서대로 발표
+                for (let t = 0; t < 6; t++) {
+                    tempTeams[t].forEach(name => {
+                        queue.push({ name, teamIndex: t });
+                    });
+                }
+            } else {
+                // 'oneByOne' 또는 'allAtOnce': 배정된 결과를 다시 섞어서 어느 팀이 나올지 예측 불가하게 만듦!
+                for (let t = 0; t < 6; t++) {
+                    tempTeams[t].forEach(name => {
+                        queue.push({ name, teamIndex: t });
+                    });
+                }
+                queue = shuffleArray(queue);
+            }
+
+            return queue;
+        }
+
+        /**
+         * ============================================================================
+         * 6. StackMat 타이머 & 서스펜스 연출 컨트롤러
+         * ============================================================================
+         */
+        function startStopwatch() {
+            stopStopwatch();
+            stopwatchStartTime = performance.now();
+            stopwatchInterval = setInterval(() => {
+                const elapsed = (performance.now() - stopwatchStartTime) / 1000;
+                document.getElementById('stackmatTimer').textContent = elapsed.toFixed(3);
+            }, 23);
+        }
+
+        function stopStopwatch() {
+            if (stopwatchInterval) {
+                clearInterval(stopwatchInterval);
+                stopwatchInterval = null;
+            }
+        }
+
+        function setCupColor(teamIndex) {
+            const theme = TEAM_THEMES[teamIndex % TEAM_THEMES.length];
+            document.getElementById('cupGradStart').setAttribute('stop-color', theme.gradStart);
+            document.getElementById('cupGradMid').setAttribute('stop-color', theme.gradMid);
+            document.getElementById('cupGradEnd').setAttribute('stop-color', theme.gradEnd);
+        }
+
+        // 메인 액션 버튼 클릭 분기
+        function handleMainAction() {
+            if (students.length < 2) {
+                showToast('최소 2명 이상의 학생 명단을 등록해주세요!', '⚠️');
+                openRosterModal();
+                return;
+            }
+
+            if (drawState === 'IDLE' || drawState === 'COMPLETED') {
+                startNewDrawSequence();
+            } else if (drawState === 'PAUSED_STEP') {
+                // 수동 진행 모드에서 다음 학생 발표
+                revealNextStep();
+            }
+        }
+
+        // 무대 중앙 컵 클릭 시에도 다음 발표 진행 가능
+        function handleStageClick() {
+            if (drawState === 'PAUSED_STEP') {
+                revealNextStep();
+            }
+        }
+
+        // 1단계: 양손 터치 준비 -> 카운트다운 -> 스태킹 시작!
+        function startNewDrawSequence() {
+            clearAllTimers();
+            assignedTeams = [[], [], [], [], [], []];
+            revealQueue = prepareDrawQueue();
+            renderTeamsGrid();
+            updateCountsUI();
+
+            drawState = 'COUNTDOWN';
+            updateControlButtons();
+
+            const leftPad = document.getElementById('leftHandPad');
+            const rightPad = document.getElementById('rightHandPad');
+            const ledRed = document.getElementById('ledRed');
+            const ledGreen = document.getElementById('ledGreen');
+            const statusText = document.getElementById('timerStatusText');
+            const banner = document.getElementById('stageBanner');
+            const cupWrapper = document.getElementById('heroCupWrapper');
+
+            // 컵 내리기 & 흔들림 준비
+            cupWrapper.classList.remove('lifted');
+            document.getElementById('revealedTeamBadge').classList.remove('opacity-100', 'scale-100');
+            document.getElementById('revealedTeamBadge').classList.add('opacity-0', 'scale-75');
+            document.getElementById('rollingNameDisplay').textContent = 'READY...';
+
+            // 양손 터치 점등 연출
+            leftPad.classList.add('active');
+            rightPad.classList.add('active');
+            ledRed.className = 'w-3 h-3 rounded-full led-red';
+            ledGreen.className = 'w-3 h-3 rounded-full led-off';
+            statusText.textContent = 'HANDS ON PAD!';
+            statusText.className = 'text-[11px] font-bold tracking-widest text-rose-400 uppercase';
+            banner.textContent = '✋ 양손 터치 완료! 스태킹 카운트다운 시작!';
+            audio.playReadyBeep();
+
+            // 0.6초 후 초록불 점등 + 3, 2, 1 카운트다운
+            setTimeout(() => {
+                ledRed.className = 'w-3 h-3 rounded-full led-off';
+                ledGreen.className = 'w-3 h-3 rounded-full led-green';
+                statusText.textContent = 'GO! STACKING!';
+                statusText.className = 'text-[11px] font-bold tracking-widest text-emerald-400 uppercase';
+                
+                let count = 3;
+                const countInterval = setInterval(() => {
+                    if (count > 0) {
+                        banner.textContent = `🔥 준비... ${count}!`;
+                        document.getElementById('rollingNameDisplay').textContent = `${count}`;
+                        audio.playCountdown(false);
+                        audio.playCupClack(0.8 + (3 - count) * 0.2);
+                        setCupColor(3 - count);
+                        count--;
+                    } else {
+                        clearInterval(countInterval);
+                        // GO! 타이머 작동 시작
+                        leftPad.classList.remove('active');
+                        rightPad.classList.remove('active');
+                        audio.playCountdown(true);
+                        startStopwatch();
+                        executeSelectedMode();
+                    }
+                }, 480);
+            }, 650);
+        }
+
+        // 선택된 모드에 따라 발표 실행
+        function executeSelectedMode() {
+            const mode = document.querySelector('input[name="drawMode"]:checked').value;
+
+            if (mode === 'allAtOnce') {
+                // 3-6-3 빠른 컵 스태킹 연출 후 전원 공개
+                runQuickStackAnimation(() => {
+                    revealAllRemaining();
+                });
+            } else {
+                // 'oneByOne' 또는 'byTeam'
+                drawState = 'REVEALING';
+                updateControlButtons();
+                revealNextStep();
+            }
+        }
+
+        // 전체 공개 전 1.4초간 화려한 컵 타격 스태킹 연출
+        function runQuickStackAnimation(callback) {
+            const cupWrapper = document.getElementById('heroCupWrapper');
+            const banner = document.getElementById('stageBanner');
+            cupWrapper.classList.add('animate-cup-shake');
+            banner.textContent = '⚡ 3-6-3 초고속 스태킹 셔플 중!! ⚡';
+
+            let step = 0;
+            const totalSteps = 12;
+            const interval = setInterval(() => {
+                setCupColor(step % 6);
+                highlightMiniCup(step % 6);
+                audio.playCupClack(0.9 + (step % 4) * 0.15);
+                step++;
+                if (step >= totalSteps) {
+                    clearInterval(interval);
+                    cupWrapper.classList.remove('animate-cup-shake');
+                    callback();
+                }
+            }, 110);
+        }
+
+        // 한 명씩 컵을 들어올리며 드라마틱하게 공개!
+        function revealNextStep() {
+            if (revealQueue.length === 0) {
+                finishDraw();
+                return;
+            }
+
+            if (autoStepTimeout) {
+                clearTimeout(autoStepTimeout);
+                autoStepTimeout = null;
+            }
+
+            drawState = 'REVEALING';
+            updateControlButtons();
+
+            const nextItem = revealQueue.shift();
+            const theme = TEAM_THEMES[nextItem.teamIndex];
+            const cupWrapper = document.getElementById('heroCupWrapper');
+            const rollingDisplay = document.getElementById('rollingNameDisplay');
+            const teamBadge = document.getElementById('revealedTeamBadge');
+            const banner = document.getElementById('stageBanner');
+
+            // 1단계: 컵을 내리고 흔들면서 이름 롤링 서스펜스 (0.9초)
+            cupWrapper.classList.remove('lifted');
+            cupWrapper.classList.add('animate-cup-shake');
+            teamBadge.classList.remove('opacity-100', 'scale-100');
+            teamBadge.classList.add('opacity-0', 'scale-75');
+
+            const remainCount = revealQueue.length + 1;
+            banner.textContent = `🥁 두구두구두구... 다음 주인공은 누구?! (남은 인원: ${remainCount}명)`;
+
+            let tick = 0;
+            if (rollingInterval) clearInterval(rollingInterval);
+            rollingInterval = setInterval(() => {
+                const randomPreviewName = students[Math.floor(Math.random() * students.length)];
+                rollingDisplay.textContent = randomPreviewName;
+                rollingDisplay.className = 'font-jua text-4xl sm:text-5xl text-slate-400 tracking-wider';
+                setCupColor(tick % 6);
+                audio.playTick(tick);
+                tick++;
+            }, 75);
+
+            // 2단계: 0.9초 후 컵이 위로 번쩍 들리면서(Cup Lift) 이름과 팀 공개!
+            setTimeout(() => {
+                clearInterval(rollingInterval);
+                rollingInterval = null;
+
+                cupWrapper.classList.remove('animate-cup-shake');
+                setCupColor(nextItem.teamIndex);
+                highlightMiniCup(nextItem.teamIndex);
+                cupWrapper.classList.add('lifted'); // 컵 위로 리프트!
+
+                // 이름 & 팀 배지 팝업
+                rollingDisplay.textContent = nextItem.name;
+                rollingDisplay.className = 'font-jua text-4xl sm:text-6xl text-white tracking-wide animate-reveal-pop drop-shadow-[0_4px_12px_rgba(255,255,255,0.3)]';
+
+                teamBadge.textContent = `🏆 ${teamNames[nextItem.teamIndex]} 배정!`;
+                teamBadge.style.backgroundColor = theme.hex;
+                teamBadge.className = 'mt-2 px-5 py-1.5 rounded-full font-jua text-lg sm:text-2xl text-white shadow-xl opacity-100 scale-100 transition-all duration-300';
+
+                banner.textContent = `🎉 축하합니다! [${nextItem.name}] 학생이 ${teamNames[nextItem.teamIndex]}에 합류했습니다!`;
+
+                // 효과음 재생
+                audio.playCupClack(1.3);
+                audio.playRevealFanfare(nextItem.teamIndex);
+
+                // 하단 팀 보드에 즉시 추가 및 하이라이트
+                assignedTeams[nextItem.teamIndex].push(nextItem.name);
+                renderTeamsGrid({ teamIndex: nextItem.teamIndex });
+                updateCountsUI();
+
+                // 남은 인원이 없으면 최종 완료 처리
+                if (revealQueue.length === 0) {
+                    setTimeout(() => {
+                        finishDraw();
+                    }, 900);
+                    return;
+                }
+
+                // 자동 진행 여부 체크
+                const isAuto = document.getElementById('autoAdvanceToggle').checked;
+                if (isAuto) {
+                    const delaySec = parseFloat(document.getElementById('speedSlider').value);
+                    autoStepTimeout = setTimeout(() => {
+                        revealNextStep();
+                    }, delaySec * 1000);
+                } else {
+                    drawState = 'PAUSED_STEP';
+                    updateControlButtons();
+                    document.getElementById('cupHintText').textContent = '클릭하면 다음 발표!';
+                }
+            }, 900);
+        }
+
+        // 남은 인원 한 번에 모두 공개 (전체 공개 모드 또는 스킵 버튼)
+        function revealAllRemaining() {
+            clearAllTimers();
+            if (revealQueue.length === 0 && drawState === 'IDLE') {
+                revealQueue = prepareDrawQueue();
+            }
+
+            while (revealQueue.length > 0) {
+                const item = revealQueue.shift();
+                assignedTeams[item.teamIndex].push(item.name);
+            }
+
+            const cupWrapper = document.getElementById('heroCupWrapper');
+            cupWrapper.classList.remove('animate-cup-shake');
+            cupWrapper.classList.add('lifted');
+
+            const rollingDisplay = document.getElementById('rollingNameDisplay');
+            rollingDisplay.textContent = '전원 배정 완료!';
+            rollingDisplay.className = 'font-jua text-3xl sm:text-5xl text-amber-300 animate-reveal-pop';
+
+            const teamBadge = document.getElementById('revealedTeamBadge');
+            teamBadge.textContent = '6개 팀 스태킹 완성!';
+            teamBadge.style.backgroundColor = '#10B981';
+            teamBadge.className = 'mt-2 px-5 py-1.5 rounded-full font-jua text-lg sm:text-xl text-white shadow-xl opacity-100 scale-100';
+
+            renderTeamsGrid();
+            updateCountsUI();
+            finishDraw();
+        }
+
+        // 모든 추첨 완료 처리 (스톱워치 정지 + 팡파르 + 꽃가루)
+        function finishDraw() {
+            clearAllTimers();
+            stopStopwatch();
+            drawState = 'COMPLETED';
+            updateControlButtons();
+
+            const finalTime = document.getElementById('stackmatTimer').textContent;
+            document.getElementById('timerStatusText').textContent = 'STACK COMPLETE!';
+            document.getElementById('stageBanner').textContent = `🏆 6개 팀 편성 완료! (기록: ${finalTime}초) 멋진 경기를 펼쳐보세요!`;
+            document.getElementById('cupHintText').textContent = 'COMPLETED!';
+
+            audio.playVictoryMelody();
+            launchConfetti();
+        }
+
+        // 보드 초기화 (다시 추첨 대기 상태로)
+        function resetBoard() {
+            clearAllTimers();
+            stopStopwatch();
+            drawState = 'IDLE';
+            assignedTeams = [[], [], [], [], [], []];
+            revealQueue = [];
+
+            document.getElementById('stackmatTimer').textContent = '0.000';
+            document.getElementById('timerStatusText').textContent = 'READY TO STACK';
+            document.getElementById('timerStatusText').className = 'text-[11px] font-bold tracking-widest text-slate-400 uppercase';
+            document.getElementById('ledRed').className = 'w-3 h-3 rounded-full led-off';
+            document.getElementById('ledGreen').className = 'w-3 h-3 rounded-full led-off';
+            document.getElementById('leftHandPad').classList.remove('active');
+            document.getElementById('rightHandPad').classList.remove('active');
+
+            const cupWrapper = document.getElementById('heroCupWrapper');
+            cupWrapper.classList.remove('lifted', 'animate-cup-shake');
+            setCupColor(0);
+
+            document.getElementById('rollingNameDisplay').textContent = '? ? ?';
+            document.getElementById('rollingNameDisplay').className = 'font-jua text-4xl sm:text-5xl text-slate-500 tracking-wider';
+            document.getElementById('revealedTeamBadge').className = 'mt-2 px-5 py-1.5 rounded-full font-jua text-lg sm:text-xl text-white shadow-lg opacity-0 transform scale-75 transition-all';
+            document.getElementById('stageBanner').textContent = '준비 완료! 아래 [추첨 시작] 버튼을 눌러주세요!';
+            document.getElementById('cupHintText').textContent = 'CUP READY';
+
+            renderMiniStackBar();
+            renderTeamsGrid();
+            updateCountsUI();
+            updateControlButtons();
+            showToast('추첨 보드가 초기화되었습니다.', '🔄');
+        }
+
+        function clearAllTimers() {
+            if (autoStepTimeout) {
+                clearTimeout(autoStepTimeout);
+                autoStepTimeout = null;
+            }
+            if (rollingInterval) {
+                clearInterval(rollingInterval);
+                rollingInterval = null;
+            }
+        }
+
+        function updateControlButtons() {
+            const mainBtn = document.getElementById('mainActionBtn');
+            const mainIcon = document.getElementById('mainBtnIcon');
+            const mainText = document.getElementById('mainBtnText');
+            const skipBtn = document.getElementById('skipAllBtn');
+
+            if (drawState === 'IDLE') {
+                mainBtn.disabled = false;
+                mainBtn.className = 'btn-arcade w-full py-4 px-5 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 font-jua text-2xl sm:text-3xl tracking-wide flex items-center justify-center gap-2 cursor-pointer';
+                mainBtn.style.setProperty('--btn-shadow', '#065f46');
+                mainIcon.textContent = '🔥';
+                mainText.textContent = '추첨 시작!';
+                skipBtn.disabled = true;
+            } else if (drawState === 'COUNTDOWN') {
+                mainBtn.disabled = true;
+                mainIcon.textContent = '⏳';
+                mainText.textContent = '카운트다운...';
+                skipBtn.disabled = true;
+            } else if (drawState === 'REVEALING') {
+                mainBtn.disabled = true;
+                mainIcon.textContent = '🥁';
+                mainText.textContent = '추첨 진행 중...';
+                skipBtn.disabled = false;
+            } else if (drawState === 'PAUSED_STEP') {
+                mainBtn.disabled = false;
+                mainBtn.className = 'btn-arcade w-full py-4 px-5 rounded-2xl bg-gradient-to-b from-sky-400 to-blue-600 text-white font-jua text-2xl sm:text-3xl tracking-wide flex items-center justify-center gap-2 cursor-pointer';
+                mainBtn.style.setProperty('--btn-shadow', '#1e3a8a');
+                mainIcon.textContent = '👉';
+                mainText.textContent = '다음 학생 발표!';
+                skipBtn.disabled = false;
+            } else if (drawState === 'COMPLETED') {
+                mainBtn.disabled = false;
+                mainBtn.className = 'btn-arcade w-full py-4 px-5 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-jua text-2xl sm:text-3xl tracking-wide flex items-center justify-center gap-2 cursor-pointer';
+                mainBtn.style.setProperty('--btn-shadow', '#92400e');
+                mainIcon.textContent = '🔁';
+                mainText.textContent = '새로 추첨하기';
+                skipBtn.disabled = true;
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 7. 학생 명단 모달 관리 (등록, 파싱, 샘플 불러오기, 초기화)
+         * ============================================================================
+         */
+        function openRosterModal() {
+            const modal = document.getElementById('rosterModal');
+            const textarea = document.getElementById('studentTextarea');
+            textarea.value = students.join('\n');
+            updateModalPreview();
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeRosterModal() {
+            const modal = document.getElementById('rosterModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function parseStudentInput(rawText) {
+            return rawText
+                .split(/[\n,]+/)
+                .map(name => name.trim())
+                .filter(name => name.length > 0);
+        }
+
+        function updateModalPreview() {
+            const rawText = document.getElementById('studentTextarea').value;
+            const parsed = parseStudentInput(rawText);
+            const count = parsed.length;
+
+            document.getElementById('modalStudentCount').textContent = count;
+
+            const base = Math.floor(count / 6);
+            const rem = count % 6;
+            const calcEl = document.getElementById('modalTeamCalc');
+            if (count === 0) {
+                calcEl.textContent = '명단을 입력해주세요';
+            } else if (rem === 0) {
+                calcEl.textContent = `팀당 ${base}명 (완벽 균등)`;
+            } else {
+                calcEl.textContent = `팀당 ${base}~${base + 1}명`;
+            }
+
+            // 중복 이름 검사
+            const uniqueSet = new Set(parsed);
+            const dupWarn = document.getElementById('duplicateWarning');
+            if (uniqueSet.size < parsed.length) {
+                dupWarn.classList.remove('hidden');
+            } else {
+                dupWarn.classList.add('hidden');
+            }
+        }
+
+        function loadSampleStudents() {
+            document.getElementById('studentTextarea').value = DEFAULT_SAMPLE_STUDENTS.join('\n');
+            updateModalPreview();
+            showToast('예시 학생 24명 명단을 불러왔습니다.', '✨');
+        }
+
+        function clearStudentTextarea() {
+            document.getElementById('studentTextarea').value = '';
+            updateModalPreview();
+            document.getElementById('studentTextarea').focus();
+        }
+
+        function saveRoster() {
+            const rawText = document.getElementById('studentTextarea').value;
+            const parsed = parseStudentInput(rawText);
+
+            if (parsed.length < 2) {
+                showToast('최소 2명 이상의 이름을 입력해주세요!', '⚠️');
+                return;
+            }
+
+            students = parsed;
+            saveToStorage();
+            closeRosterModal();
+            resetBoard();
+            showToast(`총 ${students.length}명의 학생 명단이 저장되었습니다!`, '💾');
+        }
+
+        /**
+         * ============================================================================
+         * 8. 클립보드 복사, 사운드 토글, 토스트 메시지 & 컨페티 효과
+         * ============================================================================
+         */
+        function toggleSound() {
+            audio.enabled = !audio.enabled;
+            if (audio.enabled) {
+                audio.playReadyBeep();
+            }
+            document.querySelectorAll('.sound-icon').forEach(el => {
+                el.textContent = audio.enabled ? '🔊' : '🔇';
+            });
+            document.querySelectorAll('.sound-label').forEach(el => {
+                el.textContent = audio.enabled ? '소리 ON' : '소리 OFF';
+            });
+            showToast(audio.enabled ? '효과음이 켜졌습니다.' : '효과음이 꺼졌습니다.', audio.enabled ? '🔊' : '🔇');
+        }
+
+        function copyResultsToClipboard() {
+            const totalAssigned = assignedTeams.reduce((acc, t) => acc + t.length, 0);
+            if (totalAssigned === 0) {
+                showToast('아직 추첨된 팀 결과가 없습니다. 먼저 추첨을 진행해주세요!', '⚠️');
+                return;
+            }
+
+            let lines = ['🏆 [스피드 스택스 6팀 편성 결과] 🏆', ''];
+            TEAM_THEMES.forEach((theme, idx) => {
+                const members = assignedTeams[idx];
+                const memberStr = members.length > 0 ? members.join(', ') : '(배정 인원 없음)';
+                lines.push(`■ ${teamNames[idx]} (${members.length}명): ${memberStr}`);
+            });
+
+            const textToCopy = lines.join('\n');
+
+            // iFrame 호환 클립보드 복사 (document.execCommand 사용)
+            const tempTextarea = document.createElement('textarea');
+            tempTextarea.value = textToCopy;
+            tempTextarea.style.position = 'fixed';
+            tempTextarea.style.left = '-9999px';
+            document.body.appendChild(tempTextarea);
+            tempTextarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('6개 팀 편성 결과가 클립보드에 복사되었습니다!', '📋');
+            } catch (err) {
+                showToast('복사에 실패했습니다. 다시 시도해주세요.', '❌');
+            }
+            document.body.removeChild(tempTextarea);
+        }
+
+        let toastTimeout = null;
+        function showToast(message, icon = '✅') {
+            const toastBox = document.getElementById('toastBox');
+            document.getElementById('toastMessage').textContent = message;
+            document.getElementById('toastIcon').textContent = icon;
+
+            toastBox.classList.remove('opacity-0', 'translate-y-4');
+            toastBox.classList.add('opacity-100', 'translate-y-0');
+
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toastBox.classList.remove('opacity-100', 'translate-y-0');
+                toastBox.classList.add('opacity-0', 'translate-y-4');
+            }, 2600);
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        /**
+         * ============================================================================
+         * 9. 축하 꽃가루(Confetti) 파티클 엔진
+         * ============================================================================
+         */
+        let confettiParticles = [];
+        let confettiAnimId = null;
+
+        function initConfettiCanvas() {
+            const canvas = document.getElementById('confettiCanvas');
+            const resize = () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            };
+            window.addEventListener('resize', resize);
+            resize();
+        }
+
+        function launchConfetti() {
+            const canvas = document.getElementById('confettiCanvas');
+            const ctx = canvas.getContext('2d');
+            const colors = ['#EF4444', '#F97316', '#FACC15', '#22C55E', '#3B82F6', '#A855F7', '#EC4899'];
+
+            confettiParticles = [];
+            for (let i = 0; i < 140; i++) {
+                confettiParticles.push({
+                    x: canvas.width * 0.5 + (Math.random() - 0.5) * 300,
+                    y: canvas.height * 0.45,
+                    vx: (Math.random() - 0.5) * 18,
+                    vy: (Math.random() - 0.85) * 18,
+                    size: Math.random() * 9 + 5,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rotation: Math.random() * 360,
+                    rotSpeed: (Math.random() - 0.5) * 12,
+                    gravity: 0.38,
+                    drag: 0.98
+                });
+            }
+
+            if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+
+            function renderConfetti() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                let alive = 0;
+
+                confettiParticles.forEach(p => {
+                    p.vx *= p.drag;
+                    p.vy = p.vy * p.drag + p.gravity;
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.rotation += p.rotSpeed;
+
+                    if (p.y < canvas.height + 30) {
+                        alive++;
+                        ctx.save();
+                        ctx.translate(p.x, p.y);
+                        ctx.rotate((p.rotation * Math.PI) / 180);
+                        ctx.fillStyle = p.color;
+                        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                        ctx.restore();
+                    }
+                });
+
+                if (alive > 0) {
+                    confettiAnimId = requestAnimationFrame(renderConfetti);
+                } else {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                }
+            }
+
+            renderConfetti();
+        }
+    </script>
+</body>
+</html>
